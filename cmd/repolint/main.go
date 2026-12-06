@@ -22,7 +22,7 @@ const usage = `repolint — open-source repository linter
 
 Usage:
   repolint check  [--remote] [--json] [--root DIR] [--config FILE]
-  repolint fix    [--dry-run] [--json] [--root DIR] [--config FILE]
+  repolint fix    [--dry-run] [--json] [--root DIR] [--config FILE] [--profile NAME]
   repolint version
   repolint completion <bash|zsh|fish>
 
@@ -73,6 +73,7 @@ func main() {
 	config := fs.String("config", "", "path to .repolint.yml")
 	remote := fs.Bool("remote", false, "include GitHub metadata checks (needs gh)")
 	dryRun := fs.Bool("dry-run", false, "show what fix would create")
+	profile := fs.String("profile", "", "template profile override (for example tdvorak)")
 	if err := fs.Parse(os.Args[2:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return
@@ -107,7 +108,11 @@ func main() {
 		if err != nil {
 			fail(err)
 		}
-		fr, err := internal.Fix(abs, res, *dryRun)
+		useProfile := cfg.TemplateProfile
+		if *profile != "" {
+			useProfile = *profile
+		}
+		fr, err := internal.FixWithProfile(abs, res, *dryRun, useProfile)
 		if err != nil {
 			fail(err)
 		}

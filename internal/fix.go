@@ -27,6 +27,10 @@ var fixOrder = []string{
 }
 
 // catToFiles maps a failing category to the files fix generates for it.
+var tdvorakProfileFiles = []string{
+	"AGENTS.md", "CLAUDE.md", "justfile", "renovate.json", ".docsync.yml",
+}
+
 var catToFiles = map[string][]string{
 	"license_missing":      {"LICENSE"},
 	"license_undetected":   {"LICENSE"},
@@ -47,10 +51,17 @@ var catToFiles = map[string][]string{
 	"dependabot_missing": {".github/dependabot.yml"},
 }
 
-// Fix creates missing standard files. Never overwrites. dryRun lists
-// what would be created without writing. Ecosystem-aware templates use
-// Ecosystem(root) to pick CI/dependabot content.
+// Fix creates missing standard files with the default public template set.
 func Fix(root string, res Result, dryRun bool) (FixResult, error) {
+	return FixWithProfile(root, res, dryRun, "")
+}
+
+// FixWithProfile creates missing standard files. Never overwrites. dryRun lists
+// what would be created without writing. Ecosystem-aware templates use
+// Ecosystem(root) to pick CI/dependabot content. The tdvorak profile adds
+// harness/docsync files, uses Renovate instead of Dependabot, and targets
+// self-hosted runners in generated workflows.
+func FixWithProfile(root string, res Result, dryRun bool, profile string) (FixResult, error) {
 	fr := FixResult{Created: []string{}, Skipped: []string{}, Unfixable: []string{}}
 	want := map[string]bool{}
 	for _, f := range res.Findings {
@@ -58,6 +69,10 @@ func Fix(root string, res Result, dryRun bool) (FixResult, error) {
 			continue
 		}
 		files, ok := catToFiles[f.Category]
+		if profile == "tdvorak" && f.Category == "dependabot_missing" {
+			files = []string{"renovate.json"}
+			ok = true
+		}
 		if !ok {
 			fr.Unfixable = append(fr.Unfixable, f.Category)
 			continue
@@ -66,8 +81,14 @@ func Fix(root string, res Result, dryRun bool) (FixResult, error) {
 			want[p] = true
 		}
 	}
-	// Deterministic order from fixOrder + release.yml.
+	if profile == "tdvorak" {
+		for _, rel := range tdvorakProfileFiles {
+			want[rel] = true
+		}
+	}
+	// Deterministic order from fixOrder + release.yml + profile files.
 	order := append(append([]string{}, fixOrder...), ".github/workflows/release.yml")
+	order = append(order, tdvorakProfileFiles...)
 	for _, rel := range order {
 		if !want[rel] {
 			continue
@@ -81,7 +102,7 @@ func Fix(root string, res Result, dryRun bool) (FixResult, error) {
 			fr.Created = append(fr.Created, rel)
 			continue
 		}
-		body, err := Template(rel, root)
+		body, err := TemplateWithProfile(rel, root, profile)
 		if err != nil {
 			return fr, err
 		}
@@ -114,11 +135,26 @@ func Ecosystem(root string) string {
 	return "generic"
 }
 
-// Template returns scaffold content for a path, tailored to the repo.
+// Template returns scaffold content for a path using the default profile.
 func Template(rel, root string) (string, error) {
+	return TemplateWithProfile(rel, root, "")
+}
+
+// TemplateWithProfile returns scaffold content for a path, tailored to the repo.
+func TemplateWithProfile(rel, root, profile string) (string, error) {
 	eco := Ecosystem(root)
 	name := filepath.Base(root)
 	switch rel {
+	case "AGENTS.md":
+		return agentsMD(name, eco), nil
+	case "CLAUDE.md":
+		return claudeMD(), nil
+	case "justfile":
+		return justfile(eco), nil
+	case "renovate.json":
+		return renovateJSON(), nil
+	case ".docsync.yml":
+		return docsyncYML(), nil
 	case "README.md":
 		return readme(name), nil
 	case "LICENSE":
@@ -136,9 +172,9 @@ func Template(rel, root string) (string, error) {
 	case ".github/dependabot.yml":
 		return dependabot(eco), nil
 	case ".github/workflows/ci.yml":
-		return ciWorkflow(eco, name), nil
+		return ciWorkflow(eco, name, profile), nil
 	case ".github/workflows/release.yml":
-		return releaseWorkflow(eco, name), nil
+		return releaseWorkflow(eco, name, profile), nil
 	case ".github/PULL_REQUEST_TEMPLATE.md":
 		return prTemplate(), nil
 	case ".github/ISSUE_TEMPLATE/bug_report.yml":

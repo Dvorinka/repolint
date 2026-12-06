@@ -77,13 +77,21 @@ metadata via `gh api` against the repo's `origin` remote.
 Exit codes: `0` clean · `1` warnings only · `2` critical gaps ·
 `5` error (unreadable config, malformed input).
 
-### `repolint fix [--dry-run] [--json]`
+### `repolint fix [--dry-run] [--json] [--profile NAME]`
 
 Creates missing standard files — LICENSE (Apache-2.0), README skeleton,
-CONTRIBUTING, SECURITY, issue templates, PR template, dependabot config,
-CI workflow — all tailored to the detected ecosystem. Never overwrites
-existing files. Remote-metadata gaps are listed as unfixable (they're
-`gh repo edit` calls, not files).
+CONTRIBUTING, SECURITY, issue templates, PR template, dependency-update
+config, CI workflow — all tailored to the detected ecosystem. Never
+overwrites existing files. Remote-metadata gaps are listed as unfixable
+(they're `gh repo edit` calls, not files).
+
+The optional `tdvorak` profile (`--profile tdvorak` or
+`template_profile: tdvorak` in `.repolint.yml`) bootstraps the local
+agent workflow instead of the generic public template set where they
+differ: `AGENTS.md`, a `CLAUDE.md` shim, `justfile`, `renovate.json`
+with a 7-day minimum release age, `.docsync.yml`, and self-hosted-runner
+CI/release workflows. The default profile remains public/GitHub-hosted
+and still scaffolds Dependabot when no updater config exists.
 
 ### `repolint version` / `repolint completion <bash|zsh|fish>`
 
@@ -121,6 +129,7 @@ Version string and shell completion scripts.
 
 ```yaml
 expected_license: Apache-2.0   # pin the SPDX id
+template_profile: tdvorak      # optional fix template profile
 remote: true                   # always run gh-metadata checks
 disable: [coc_missing, changelog_missing]
 require_files: ["assets/logo.svg"]   # extra must-exist globs

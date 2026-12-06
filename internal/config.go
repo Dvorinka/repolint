@@ -11,6 +11,7 @@ import (
 // Config mirrors .repolint.yml. All fields optional.
 type Config struct {
 	ExpectedLicense string            `yaml:"expected_license"` // e.g. "Apache-2.0"
+	TemplateProfile string            `yaml:"template_profile"` // e.g. "tdvorak"
 	Severity        map[string]string `yaml:"severity"`
 	Disabled        map[string]bool   `yaml:"-"`
 	Disable         []string          `yaml:"disable"`

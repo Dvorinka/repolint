@@ -18,7 +18,7 @@ func Completion(shell string) (string, error) {
     --root|--config) COMPREPLY=($(compgen -d -- "$cur")); return 0 ;;
     completion) COMPREPLY=($(compgen -W "bash zsh fish" -- "$cur")); return 0 ;;
   esac
-  COMPREPLY=($(compgen -W "--remote --root --config --dry-run --json" -- "$cur"))
+  COMPREPLY=($(compgen -W "--remote --root --config --dry-run --profile --json" -- "$cur"))
 }
 complete -F _repolint repolint
 `, nil
@@ -35,6 +35,7 @@ _repolint() {
     '--root[repo root]:dir:_files -/' \
     '--config[config file]:file:_files' \
     '--dry-run[print only]' \
+    '--profile[template profile]:profile:(tdvorak)' \
     '--json[structured output]'
 }
 _repolint "$@"
@@ -45,6 +46,7 @@ complete -c repolint -l remote -d 'include gh-metadata checks'
 complete -c repolint -l root -r -F -d 'repo root'
 complete -c repolint -l config -r -F -d 'config file'
 complete -c repolint -l dry-run -d 'print only'
+complete -c repolint -l profile -r -d 'template profile' -a 'tdvorak'
 complete -c repolint -l json -d 'structured output'
 `, nil
 	}

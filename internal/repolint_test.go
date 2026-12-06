@@ -230,3 +230,90 @@ func TestRenovateDetectionAndFixSlices(t *testing.T) {
 		t.Fatalf("expected non-nil FixResult slices, got %+v", fr)
 	}
 }
+
+func TestTDvorakProfileScaffoldsHarnessDocsAndRenovate(t *testing.T) {
+	r := bareRepo(t)
+	if err := os.WriteFile(filepath.Join(r, "go.mod"), []byte("module example.com/x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r, ".repolint.yml"), []byte("template_profile: tdvorak\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := internal.LoadConfig(r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TemplateProfile != "tdvorak" {
+		t.Fatalf("template_profile not loaded: %+v", cfg)
+	}
+	res, err := internal.RunCheck(r, cfg, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fr, err := internal.FixWithProfile(r, res, false, cfg.TemplateProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created := map[string]bool{}
+	for _, rel := range fr.Created {
+		created[rel] = true
+	}
+	for _, rel := range []string{"AGENTS.md", "CLAUDE.md", "justfile", "renovate.json", ".docsync.yml"} {
+		if !created[rel] {
+			t.Fatalf("tdvorak profile did not create %s: %v", rel, fr.Created)
+		}
+	}
+	if created[".github/dependabot.yml"] {
+		t.Fatalf("tdvorak profile created stale dependabot config: %v", fr.Created)
+	}
+	renovate, err := os.ReadFile(filepath.Join(r, "renovate.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsStr(string(renovate), `"minimumReleaseAge": "7 days"`) {
+		t.Fatalf("renovate template missing minimumReleaseAge: %s", renovate)
+	}
+	claude, err := os.ReadFile(filepath.Join(r, "CLAUDE.md"))
+	if err != nil || string(claude) != "@AGENTS.md\n" {
+		t.Fatalf("CLAUDE.md shim mismatch: %q, err=%v", claude, err)
+	}
+	ci, err := os.ReadFile(filepath.Join(r, ".github/workflows/ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsStr(string(ci), "runs-on: [self-hosted, linux, x64]") {
+		t.Fatalf("tdvorak CI does not target self-hosted runner:\n%s", ci)
+	}
+	if containsStr(string(ci), "actions/checkout@v4") || containsStr(string(ci), "actions/setup-go@v5") {
+		t.Fatalf("tdvorak CI contains stale action versions:\n%s", ci)
+	}
+	fr2, err := internal.FixWithProfile(r, res, false, cfg.TemplateProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range fr2.Created {
+		if rel == "AGENTS.md" || rel == "CLAUDE.md" || rel == "justfile" || rel == "renovate.json" || rel == ".docsync.yml" {
+			t.Fatalf("profile overwrite/non-idempotent create for %s", rel)
+		}
+	}
+}
+
+func TestTDvorakTemplatesDryRunDoesNotWrite(t *testing.T) {
+	r := bareRepo(t)
+	res, err := internal.RunCheck(r, internal.DefaultConfig(), nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fr, err := internal.FixWithProfile(r, res, true, "tdvorak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fr.Created) == 0 {
+		t.Fatal("dry-run should list files")
+	}
+	for _, rel := range fr.Created {
+		if _, err := os.Stat(filepath.Join(r, rel)); !os.IsNotExist(err) {
+			t.Fatalf("dry-run wrote %s", rel)
+		}
+	}
+}
