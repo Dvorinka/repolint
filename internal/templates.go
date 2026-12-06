@@ -82,6 +82,88 @@ func gitignore(eco string) string {
 	return base
 }
 
+func agentsMD(name, eco string) string {
+	verify := "# add build/test/lint commands"
+	switch eco {
+	case "go":
+		verify = "go vet ./...\ngo test ./...\ngo build ./..."
+	case "node":
+		verify = "npm test"
+	case "rust":
+		verify = "cargo test --workspace"
+	case "python":
+		verify = "pytest"
+	}
+	return fmt.Sprintf(`# AGENTS.md
+
+Agent operating notes for %s.
+
+## Verification
+
+%s
+
+## Rules
+
+- Make the smallest correct diff.
+- Prefer the existing stack and stdlib-first dependencies.
+- Do not commit secrets, credentials, or machine-local paths.
+- Keep documentation synchronized with behavior.
+`, name, verify)
+}
+
+func claudeMD() string {
+	return "@AGENTS.md\n"
+}
+
+func justfile(eco string) string {
+	switch eco {
+	case "go":
+		return `default: verify
+
+verify:
+    go vet ./...
+    go test ./...
+    go build ./...
+`
+	case "node":
+		return `default: verify
+
+verify:
+    npm test
+`
+	case "rust":
+		return `default: verify
+
+verify:
+    cargo test --workspace
+`
+	case "python":
+		return `default: verify
+
+verify:
+    pytest
+`
+	}
+	return `default: verify
+
+verify:
+    @echo "add project verification commands"
+`
+}
+
+func renovateJSON() string {
+	return `{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "minimumReleaseAge": "7 days"
+}
+`
+}
+
+func docsyncYML() string {
+	return "# Paths prose mentions that docsync should not require as files.\nignore: []\n"
+}
+
 func dependabot(eco string) string {
 	var pkgs string
 	switch eco {
@@ -98,56 +180,64 @@ func dependabot(eco string) string {
 		"  - package-ecosystem: github-actions\n    directory: /\n    schedule: { interval: weekly }\n"
 }
 
-func ciWorkflow(eco, name string) string {
+func ciWorkflow(eco, name, profile string) string {
+	runner := "ubuntu-latest"
+	if profile == "tdvorak" {
+		runner = "[self-hosted, linux, x64]"
+	}
 	switch eco {
 	case "go":
-		return `name: ci
+		return fmt.Sprintf(`name: ci
 
 on: [push, pull_request]
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: %s
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./...
-`
+`, runner)
 	case "node":
-		return `name: ci
+		return fmt.Sprintf(`name: ci
 
 on: [push, pull_request]
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: %s
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
       - run: npm test
-`
+`, runner)
 	}
-	return `name: ci
+	return fmt.Sprintf(`name: ci
 
 on: [push, pull_request]
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: %s
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # add your build/test steps
-`
+`, runner)
 }
 
-func releaseWorkflow(eco, name string) string {
+func releaseWorkflow(eco, name, profile string) string {
+	runner := "ubuntu-latest"
+	if profile == "tdvorak" {
+		runner = "[self-hosted, linux, x64]"
+	}
 	if eco == "go" {
 		return fmt.Sprintf(`name: release
 
@@ -160,7 +250,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: %s
     strategy:
       matrix:
         include:
@@ -170,8 +260,8 @@ jobs:
           - { goos: darwin, goarch: arm64 }
           - { goos: windows, goarch: amd64 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: build
@@ -181,12 +271,12 @@ jobs:
           [ "${{ matrix.goos }}" = windows ] && out=$out.exe
           CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
             go build -ldflags "-s -w -X main.version=$ver" -o "$out" ./cmd/%s
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: %s-*
-`, name, name, name)
+`, runner, name, name, name)
 	}
-	return `name: release
+	return fmt.Sprintf(`name: release
 
 on:
   push:
@@ -197,12 +287,12 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: %s
     steps:
-      - uses: actions/checkout@v4
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/checkout@v7
+      - uses: softprops/action-gh-release@v3
         # add build steps + files: before this
-`
+`, runner)
 }
 
 func prTemplate() string {
