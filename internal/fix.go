@@ -51,9 +51,8 @@ var catToFiles = map[string][]string{
 // what would be created without writing. Ecosystem-aware templates use
 // Ecosystem(root) to pick CI/dependabot content.
 func Fix(root string, res Result, dryRun bool) (FixResult, error) {
-	fr := FixResult{}
+	fr := FixResult{Created: []string{}, Skipped: []string{}, Unfixable: []string{}}
 	want := map[string]bool{}
-	fixableCats := map[string]bool{}
 	for _, f := range res.Findings {
 		if f.Severity == "ok" {
 			continue
@@ -63,7 +62,6 @@ func Fix(root string, res Result, dryRun bool) (FixResult, error) {
 			fr.Unfixable = append(fr.Unfixable, f.Category)
 			continue
 		}
-		fixableCats[f.Category] = true
 		for _, p := range files {
 			want[p] = true
 		}

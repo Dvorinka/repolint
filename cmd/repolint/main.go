@@ -6,6 +6,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -43,6 +44,9 @@ func main() {
 	}
 	cmd := os.Args[1]
 	switch cmd {
+	case "help", "--help", "-h":
+		fmt.Print(usage)
+		return
 	case "version", "--version", "-version":
 		fmt.Println("repolint", version)
 		return
@@ -50,6 +54,10 @@ func main() {
 		if len(os.Args) < 3 {
 			fmt.Fprint(os.Stderr, usage)
 			os.Exit(5)
+		}
+		if os.Args[2] == "--help" || os.Args[2] == "-h" {
+			fmt.Print(usage)
+			return
 		}
 		s, err := internal.Completion(os.Args[2])
 		if err != nil {
@@ -66,6 +74,9 @@ func main() {
 	remote := fs.Bool("remote", false, "include GitHub metadata checks (needs gh)")
 	dryRun := fs.Bool("dry-run", false, "show what fix would create")
 	if err := fs.Parse(os.Args[2:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
 		os.Exit(5)
 	}
 	abs, err := filepath.Abs(*root)
@@ -84,7 +95,9 @@ func main() {
 			fail(err)
 		}
 		if *jsonOut {
-			internal.WriteJSON(os.Stdout, res)
+			if err := internal.WriteJSON(os.Stdout, res); err != nil {
+				fail(err)
+			}
 		} else {
 			internal.Report(os.Stdout, res)
 		}
@@ -99,7 +112,10 @@ func main() {
 			fail(err)
 		}
 		if *jsonOut {
-			b, _ := json.MarshalIndent(fr, "", "  ")
+			b, err := json.MarshalIndent(fr, "", "  ")
+			if err != nil {
+				fail(err)
+			}
 			fmt.Println(string(b))
 			return
 		}

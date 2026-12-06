@@ -8,12 +8,16 @@ import (
 )
 
 // WriteJSON emits the machine-readable contract.
-func WriteJSON(w io.Writer, res Result) {
+func WriteJSON(w io.Writer, res Result) error {
 	if res.Findings == nil {
 		res.Findings = []Finding{}
 	}
-	b, _ := json.MarshalIndent(res, "", "  ")
-	fmt.Fprintln(w, string(b))
+	b, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, string(b))
+	return err
 }
 
 var sevGlyph = map[string]string{

@@ -158,7 +158,8 @@ func localChecks(root string) []fileCheck {
 			okMsg: "found", missMsg: "no dependabot config — deps never get update PRs",
 			run: func(r string) bool {
 				return exists(r, ".github/dependabot*", ".github/renovate*",
-					"renovate.json") != ""
+					"renovate.json", "renovate.json5",
+					".renovaterc", ".renovaterc.json", ".renovaterc.json5") != ""
 			}},
 	}
 }
