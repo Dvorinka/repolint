@@ -203,3 +203,30 @@ func containsStr(s, sub string) bool {
 	}
 	return false
 }
+
+func TestRenovateDetectionAndFixSlices(t *testing.T) {
+	for _, cfgFile := range []string{"renovate.json5", ".renovaterc", ".renovaterc.json"} {
+		r := t.TempDir()
+		path := filepath.Join(r, cfgFile)
+		if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		res, err := internal.RunCheck(r, internal.DefaultConfig(), nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range res.Findings {
+			if f.Category == "dependabot_missing" && f.Severity != "ok" {
+				t.Fatalf("%s not recognized as dependency updater config: %+v", cfgFile, f)
+			}
+		}
+	}
+
+	fr, err := internal.Fix(t.TempDir(), internal.Result{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fr.Created == nil || fr.Skipped == nil || fr.Unfixable == nil {
+		t.Fatalf("expected non-nil FixResult slices, got %+v", fr)
+	}
+}

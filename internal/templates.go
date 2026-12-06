@@ -101,7 +101,7 @@ func dependabot(eco string) string {
 func ciWorkflow(eco, name string) string {
 	switch eco {
 	case "go":
-		return fmt.Sprintf(`name: ci
+		return `name: ci
 
 on: [push, pull_request]
 
@@ -116,7 +116,7 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./...
-`)
+`
 	case "node":
 		return `name: ci
 
