@@ -155,9 +155,10 @@ func localChecks(root string) []fileCheck {
 					".github/pull_request_template*", "PULL_REQUEST_TEMPLATE*") != ""
 			}},
 		{cat: "dependabot_missing", key: "dependabot",
-			okMsg: "found", missMsg: "no dependabot config — deps never get update PRs",
+			okMsg: "found", missMsg: "no dependabot, renovate, or hexu-scan config — deps never get checked",
 			run: func(r string) bool {
 				return exists(r, ".github/dependabot*", ".github/renovate*",
+					".github/workflows/hexu-scan.yml", ".github/workflows/hexu-scan.yaml",
 					"renovate.json", "renovate.json5",
 					".renovaterc", ".renovaterc.json", ".renovaterc.json5") != ""
 			}},
