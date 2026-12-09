@@ -28,7 +28,7 @@ var fixOrder = []string{
 
 // catToFiles maps a failing category to the files fix generates for it.
 var tdvorakProfileFiles = []string{
-	"AGENTS.md", "CLAUDE.md", "justfile", "renovate.json", ".docsync.yml",
+	"AGENTS.md", "CLAUDE.md", "justfile", ".github/workflows/hexu-scan.yml", ".docsync.yml",
 }
 
 var catToFiles = map[string][]string{
@@ -59,8 +59,8 @@ func Fix(root string, res Result, dryRun bool) (FixResult, error) {
 // FixWithProfile creates missing standard files. Never overwrites. dryRun lists
 // what would be created without writing. Ecosystem-aware templates use
 // Ecosystem(root) to pick CI/dependabot content. The tdvorak profile adds
-// harness/docsync files, uses Renovate instead of Dependabot, and targets
-// self-hosted runners in generated workflows.
+// harness/docsync files, uses HEXU (.github/workflows/hexu-scan.yml) instead
+// of Dependabot, and targets self-hosted runners in generated workflows.
 func FixWithProfile(root string, res Result, dryRun bool, profile string) (FixResult, error) {
 	fr := FixResult{Created: []string{}, Skipped: []string{}, Unfixable: []string{}}
 	want := map[string]bool{}
@@ -70,7 +70,7 @@ func FixWithProfile(root string, res Result, dryRun bool, profile string) (FixRe
 		}
 		files, ok := catToFiles[f.Category]
 		if profile == "tdvorak" && f.Category == "dependabot_missing" {
-			files = []string{"renovate.json"}
+			files = []string{".github/workflows/hexu-scan.yml"}
 			ok = true
 		}
 		if !ok {
@@ -151,6 +151,8 @@ func TemplateWithProfile(rel, root, profile string) (string, error) {
 		return claudeMD(), nil
 	case "justfile":
 		return justfile(eco), nil
+	case ".github/workflows/hexu-scan.yml":
+		return hexuScanWorkflow(), nil
 	case "renovate.json":
 		return renovateJSON(), nil
 	case ".docsync.yml":

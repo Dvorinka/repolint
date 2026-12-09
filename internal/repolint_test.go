@@ -204,10 +204,13 @@ func containsStr(s, sub string) bool {
 	return false
 }
 
-func TestRenovateDetectionAndFixSlices(t *testing.T) {
-	for _, cfgFile := range []string{"renovate.json5", ".renovaterc", ".renovaterc.json"} {
+func TestRenovateAndHEXUDetectionAndFixSlices(t *testing.T) {
+	for _, cfgFile := range []string{"renovate.json5", ".renovaterc", ".renovaterc.json", ".github/workflows/hexu-scan.yml"} {
 		r := t.TempDir()
 		path := filepath.Join(r, cfgFile)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -231,7 +234,7 @@ func TestRenovateDetectionAndFixSlices(t *testing.T) {
 	}
 }
 
-func TestTDvorakProfileScaffoldsHarnessDocsAndRenovate(t *testing.T) {
+func TestTDvorakProfileScaffoldsHarnessDocsAndHEXU(t *testing.T) {
 	r := bareRepo(t)
 	if err := os.WriteFile(filepath.Join(r, "go.mod"), []byte("module example.com/x\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -258,20 +261,20 @@ func TestTDvorakProfileScaffoldsHarnessDocsAndRenovate(t *testing.T) {
 	for _, rel := range fr.Created {
 		created[rel] = true
 	}
-	for _, rel := range []string{"AGENTS.md", "CLAUDE.md", "justfile", "renovate.json", ".docsync.yml"} {
+	for _, rel := range []string{"AGENTS.md", "CLAUDE.md", "justfile", ".github/workflows/hexu-scan.yml", ".docsync.yml"} {
 		if !created[rel] {
 			t.Fatalf("tdvorak profile did not create %s: %v", rel, fr.Created)
 		}
 	}
-	if created[".github/dependabot.yml"] {
-		t.Fatalf("tdvorak profile created stale dependabot config: %v", fr.Created)
+	if created[".github/dependabot.yml"] || created["renovate.json"] {
+		t.Fatalf("tdvorak profile created legacy updater config: %v", fr.Created)
 	}
-	renovate, err := os.ReadFile(filepath.Join(r, "renovate.json"))
+	hexuWF, err := os.ReadFile(filepath.Join(r, ".github/workflows/hexu-scan.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !containsStr(string(renovate), `"minimumReleaseAge": "7 days"`) {
-		t.Fatalf("renovate template missing minimumReleaseAge: %s", renovate)
+	if !containsStr(string(hexuWF), "Dvorinka/hexu@main") || !containsStr(string(hexuWF), "https://hexu.tdvorak.dev") {
+		t.Fatalf("hexu-scan template missing Dvorinka/hexu or URL: %s", hexuWF)
 	}
 	claude, err := os.ReadFile(filepath.Join(r, "CLAUDE.md"))
 	if err != nil || string(claude) != "@AGENTS.md\n" {
@@ -292,7 +295,7 @@ func TestTDvorakProfileScaffoldsHarnessDocsAndRenovate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, rel := range fr2.Created {
-		if rel == "AGENTS.md" || rel == "CLAUDE.md" || rel == "justfile" || rel == "renovate.json" || rel == ".docsync.yml" {
+		if rel == "AGENTS.md" || rel == "CLAUDE.md" || rel == "justfile" || rel == ".github/workflows/hexu-scan.yml" || rel == ".docsync.yml" {
 			t.Fatalf("profile overwrite/non-idempotent create for %s", rel)
 		}
 	}

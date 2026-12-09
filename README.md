@@ -88,8 +88,8 @@ overwrites existing files. Remote-metadata gaps are listed as unfixable
 The optional `tdvorak` profile (`--profile tdvorak` or
 `template_profile: tdvorak` in `.repolint.yml`) bootstraps the local
 agent workflow instead of the generic public template set where they
-differ: `AGENTS.md`, a `CLAUDE.md` shim, `justfile`, `renovate.json`
-with a 7-day minimum release age, `.docsync.yml`, and self-hosted-runner
+differ: `AGENTS.md`, a `CLAUDE.md` shim, `justfile`, `.github/workflows/hexu-scan.yml`
+for HEXU scanning, `.docsync.yml`, and self-hosted-runner
 CI/release workflows. The default profile remains public/GitHub-hosted
 and still scaffolds Dependabot when no updater config exists.
 
@@ -115,7 +115,7 @@ Version string and shell completion scripts.
 | `release_missing` | warning | tag-triggered release automation |
 | `issue_tpl_missing` | warning | ISSUE_TEMPLATE forms |
 | `pr_tpl_missing` | warning | PULL_REQUEST_TEMPLATE |
-| `dependabot_missing` | warning | dependabot or renovate config |
+| `dependabot_missing` | warning | dependabot, renovate, or hexu-scan config |
 | `desc_missing` | warning | GitHub repo description (`--remote`) |
 | `topics_missing` | warning | GitHub topics (`--remote`) |
 | `gh_license_missing` | warning | GitHub-detected license (`--remote`) |
